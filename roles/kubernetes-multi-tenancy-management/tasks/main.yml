@@ -1,0 +1,32 @@
+- import_tasks: init.yml
+  tags: always
+  
+- import_tasks: create_namespace.yml
+  tags: create_namespace
+
+# Set labels on nodes (Usage: node_selector)
+- import_tasks: label_nodes.yml
+  tags: label_node
+
+# Set labels and annotation on namespaces (Usage: node_selector and pod admission control)
+- import_tasks: label_annotate_namespaces.yml
+  tags: label_annotate_ns
+
+- import_tasks: resource_quota.yml
+  tags: resource_quota
+
+- import_tasks: limit_ranges.yml
+  tags: limit_ranges
+
+- import_tasks: network_policy.yml
+  tags: network_policy
+
+- import_tasks: create_users.yml
+  tags: create_users
+
+- import_tasks: rbac.yml
+  tags: rbac
+
+- import_tasks: output.yml
+  tags: always
+

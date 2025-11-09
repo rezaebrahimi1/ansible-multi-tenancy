@@ -1,0 +1,21 @@
+# Roles output
+- name: Search for all Roles
+  kubernetes.core.k8s_info:
+    api_version: rbac.authorization.k8s.io/v1
+    kind: role
+    kubeconfig: "{{ item.value }}"
+  register: all_roles_all_clusters_after_play
+  with_dict: "{{ clusters_config }}"
+
+- name: Create a list of all roles - clusters - namespace - rules
+  set_fact: 
+    role_ns_cl_rule: "{{ role_ns_cl_rule | default([]) + [{'name':item.1.metadata.name, 'namespace':item.1.metadata.namespace, 'cluster':item.0.item.key, 'rule':item.1.rules}] }}"
+  with_subelements: 
+    - "{{ all_roles_all_clusters_after_play.results }}"
+    - resources
+  loop_control:
+    label: "{{ item.1.metadata.name }}"
+- name: Create roles output in gitlab .md format
+  template:
+    src: output_roles.j2
+    dest: ./output_roles.md

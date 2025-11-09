@@ -1,0 +1,32 @@
+- name: Create a limit_range resource for specified namespace
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    state: present
+    apply: true
+    definition:
+      apiVersion: v1
+      kind: LimitRange
+      metadata:
+        name: "limit-range-{{ item.0.namespace }}"
+        namespace: "{{ item.0.namespace }}"
+        labels:
+          "{{ dict(['app.kubernetes.io/managed-by'] | zip(['kubernetes-multi-tenancy-management'])) }}"
+      spec:
+        limits:
+        - default:
+            cpu: "{{ item.0.limit_range.cpu.default.limit | default(namespace_specs_default_fixed.limit_range.cpu.default.limit) }}"
+            memory: "{{ item.0.limit_range.memory.default.limit | default(namespace_specs_default_fixed.limit_range.memory.default.limit) }}"
+          defaultRequest: 
+            cpu: "{{ item.0.limit_range.cpu.default.request | default(namespace_specs_default_fixed.limit_range.cpu.default.request) }}"
+            memory: "{{ item.0.limit_range.memory.default.request | default(namespace_specs_default_fixed.limit_range.memory.default.request) }}"
+          max:
+            cpu: "{{ item.0.limit_range.cpu.max | default(namespace_specs_default_fixed.limit_range.cpu.max)}}"
+            memory: "{{ item.0.limit_range.memory.max | default(namespace_specs_default_fixed.limit_range.memory.max) }}"
+          min:
+            cpu: "{{ item.0.limit_range.cpu.min | default(namespace_specs_default_fixed.limit_range.cpu.min) }}"
+            memory: "{{ item.0.limit_range.memory.min | default(namespace_specs_default_fixed.limit_range.memory.min) }}"
+          type: Container
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+  when: "'limit_ranges' in item.0.changes"

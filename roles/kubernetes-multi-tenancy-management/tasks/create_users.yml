@@ -1,0 +1,122 @@
+---
+- name: Create users folder
+  file: path=./k8s-users/{{item.name}} state=directory
+  loop: "{{ users }}"
+
+- name: Create personal PKI folder 
+  file: path=./k8s-users/{{item.0.name}}/pki/{{item.1}} state=directory mode=0700
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+- name: Generate an OpenSSL private key
+  community.crypto.openssl_privatekey:
+    path: "./k8s-users/{{item.name}}/pki/{{item.name}}.key" 
+    size: 2098
+  loop: "{{ users }}"
+
+- name: Generate an OpenSSL Certificate Signing Request with Subject information
+  community.crypto.openssl_csr:
+    path: "./k8s-users/{{item.name}}/pki/{{item.name}}.csr"
+    privatekey_path: "./k8s-users/{{item.name}}/pki/{{item.name}}.key"
+    common_name: "{{item.name}}"
+  loop: "{{ users }}"
+
+- name: Convert CSR file into base64
+  local_action: shell cat ./k8s-users/{{item.name}}/pki/{{item.name}}.csr | base64 -w 0
+  register: csr_req_base64
+  loop: "{{ users }}"
+
+- name: Create a map for users and CSRs
+  set_fact: 
+    user_crs_map: "{{ user_crs_map | default({}) | combine({item.item.name: item.stdout_lines[0]},list_merge='append') }}"
+  with_items: 
+    - "{{ csr_req_base64.results }}"
+
+- name: Delete CRS request
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1] }}"
+    state: absent
+    definition:
+      apiVersion: certificates.k8s.io/v1
+      kind: CertificateSigningRequest
+      metadata:
+        name: user-request-{{item.0.name}}
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+- name: Apply CRS request
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1] }}"
+    state: present
+    definition:
+      apiVersion: certificates.k8s.io/v1
+      kind: CertificateSigningRequest
+      metadata:
+        name: user-request-{{item.0.name}}
+      spec:
+        signerName: kubernetes.io/kube-apiserver-client
+        groups:
+          - system:authenticated
+        request: "{{ user_crs_map[item.0.name] }}"
+        expirationSeconds: "{{ expiration_date }}"
+        usages:
+          - client auth
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+- name: Approve the CSRs
+  local_action: shell export KUBECONFIG={{clusters_config[item.1]}}; kubectl certificate approve user-request-{{item.0.name}}
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+- name: Create the x509 certificate for user {{user.name}}
+  local_action: shell export KUBECONFIG={{clusters_config[item.1]}}; kubectl get csr user-request-{{item.0.name}} -o jsonpath='{.status.certificate}' | base64 -d > ./k8s-users/{{item.0.name}}/pki/{{item.1}}/{{item.0.name}}.crt
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+#### certificate-authority-data
+- name: Extract certificate-authority-data for all clusters
+  local_action: shell grep certificate-authority-data {{ clusters_config[item.1] }} | awk {'print $2'}
+  register: certificate_authority_data
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+- name: Set certificate-authority-data to its related cluster
+  set_fact: 
+    certificate_authority_data_cluster: "{{ certificate_authority_data_cluster | default({}) | combine({item.item[1]: item.stdout}) }}"
+  with_items: "{{ certificate_authority_data.results }}"
+
+#### client-certificate-data
+- name: Extract client-certificate-data for user {{user.name}}
+  local_action: shell cat ./k8s-users/{{item.0.name}}/pki/{{item.1}}/{{item.0.name}}.crt | base64 -w 0
+  register: client_certificate_data
+  with_subelements: 
+    - "{{ users }}"
+    - clusters
+
+- name: join client-certificate-data to its related cluster
+  set_fact: 
+    client_certificate_data_cluster: "{{ client_certificate_data_cluster | default([]) + [ {'user': item.item[0].name,'clientcert': item.stdout,'cluster': item.item[1]} ] }}"
+  with_items: "{{ client_certificate_data.results }}"
+#### Client key-data
+- name: Extract client-key-data for user {{item.name}}
+  local_action: shell cat ./k8s-users/{{item.name}}/pki/{{item.name}}.key | base64 -w 0
+  register: client_key_data
+  loop: "{{ users }}"
+  
+- name: join client_key_data to its user
+  set_fact:
+    client_key_data_user: "{{ client_key_data_user | default({}) | combine({item.item.name: item.stdout}) }}"
+  with_items: "{{ client_key_data.results }}"
+
+- name: Generate kubeconfig file for users
+  template:
+    src: kubeconfig.j2
+    dest: ./k8s-users/{{item.name}}/kubeconfig
+  loop: "{{ users }}"

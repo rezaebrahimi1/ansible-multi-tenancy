@@ -1,0 +1,26 @@
+<table>
+    <thead>
+        <tr>
+            <th>Roles</th>
+            <th>Clusters</th>
+            <th>Namespaces</th>
+            <th>Rules</th>
+        </tr>
+    </thead>
+{% for role in role_ns_cl_rule %}
+    <tbody>
+        <tr>
+            <td rowspan={{role.rule|length}}>{{role.name}}</td>
+            <td rowspan={{role.rule|length}}>{{role.cluster}}</td>
+            <td rowspan={{role.rule|length}}>{{role.namespace}}</td>
+{% if role.rule|length == 1 %} <td>{{role.rule}}</td> </tr> {% else %}{% for r in role.rule %}{% if loop.index == 1 %}<td>{{r}}</td></tr>
+{% else %}
+        <tr>
+            <td>{{r}}</td>
+        </tr>
+{% endif %}
+{% endfor %}
+{% endif %}
+    </tbody>
+{% endfor %}
+</table>

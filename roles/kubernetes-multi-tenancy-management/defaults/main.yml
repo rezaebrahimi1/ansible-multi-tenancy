@@ -1,0 +1,75 @@
+---
+clusters_config: {}
+
+users: []
+
+# Default namespace_specs which is used when an attribute is not set
+namespace_specs_default_fixed:
+  changes: []
+  pod_admission_control:
+    enforce: restricted
+  resource_quota: 
+  # Compute
+    cpu:
+      limits: "100m"
+      requests: "100m"
+    memory:
+      limits: "100Mi"
+      requests: "100Mi"
+  # Storage
+    storage:
+      requests: "0"
+      ephemeral:
+        requests: "0"
+        limits: "0"
+  # Object Count
+    count:
+      configmaps: "10"
+      pvcs: "0"
+      pods: "40"
+      replicationcontrollers: "40"
+      resourcequotas: "1"
+      services:
+        service: 10
+        loadbalancers: 0
+        nodeports: 0
+      secrets: "0"
+      cronjobs: "0"
+      jobs: "0"
+      statefulsets: "0"
+      replicasets: "10"
+      deployments: "20"
+  limit_range:
+    cpu:
+      default:
+        limit: "100m"
+        request: "100m"
+      max: "100m"
+      min: "100m"
+    memory:
+      default:
+        limit: "100Mi"
+        request: "100Mi"
+      max: "100Mi"
+      min: "100Mi"
+
+### Default values used in init task
+namespace_specs_default_ns: []
+namespace_specs_mix: []
+cluster_address: {}
+ns_labels_psa_list: []
+ns_labels_psa_dict: {}
+ns_cl_node: []
+cluster_list_empty_value: {}
+user_rule_ns_cl: []
+chosen_roles_list: {}
+chosen_roles_list_all_clusters: {}
+role_ns_cl: []
+all_roles_list: []
+nodes_were_labeled: [] 
+nodes_to_remove_labeled: []
+role_to_removed: []
+role_to_removed_list: []
+chosen_role_ns_cl: []
+all_roles_list_all_clusters: {}
+role_ns_cl_rule: []

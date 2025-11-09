@@ -1,0 +1,94 @@
+---
+clusters_config:
+  public.dr: /builds/devops/configuration-as-code/kubernetes-multi-tenancy-management.tmp/PUBLIC_DR
+
+expiration_date: 2592000
+
+users:
+  - name: "test2-ns"
+    clusters:
+      - public.dr
+    rbac: 
+      - namespace: test1-ns
+        rules:
+          - apiGroups:
+              - '*'      
+            resources:
+              - deployments
+              - replicasets
+              - services
+              - ingresses
+              - horizontalpodautoscalers
+              - events
+              - pods
+              - pods/log
+              - configmaps
+              - secrets
+              - serviceaccounts
+            verbs:
+              - '*'
+
+
+namespace_specs:
+  - namespace: test1-ns
+    changes: ["create_namespace","label_node","label_annotate_ns","resource_quota","limit_ranges","network_policy"]
+    clusters:
+      - name: public.dr
+        nodes: []
+    resource_quota: 
+      cpu:
+        limits: "32"
+        requests: "16"
+      memory:
+        limits: "64Gi"
+        requests: "32Gi"
+      storage:
+        requests: "0"
+        ephemeral:
+          requests: "0"
+          limits: "0"
+      count:
+        configmaps: "30"
+        pvcs: "0"
+        pods: "60"
+        replicationcontrollers: "0"
+        resourcequotas: "1"
+        services:
+          service: 70
+          loadbalancers: 0
+          nodeports: 25
+        secrets: "100"
+        cronjobs: "10"
+        jobs: "10"
+        statefulsets: "0"
+        replicasets: "200"
+        deployments: "30"
+    limit_range:
+      cpu:
+        default:
+          limit: "200m"
+          request: "100m"
+        max: "2"
+        min: "100m"
+      memory:
+        default:
+          limit: "256Mi"
+          request: "128Mi"
+        max: "4Gi"
+        min: "128Mi"
+    network_policy:
+      policy_types:
+        - Egress
+        - Ingress
+      from:
+        - {}
+      to:
+        - {}
+  - namespace: test2-ns
+    changes: ["label_annotate_ns"]
+    clusters:
+      - name: public.dr
+        nodes: []
+    pod_admission_control:
+      warn: restricted
+

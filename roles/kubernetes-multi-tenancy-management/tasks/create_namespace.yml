@@ -1,0 +1,18 @@
+---
+# Create namespaces
+- name: Create a k8s namespace
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    name: "{{ item.0.namespace }}"
+    api_version: v1
+    kind: Namespace
+    state: present
+    definition:
+      metadata:
+        labels:
+          "{{ dict(['app.kubernetes.io/managed-by'] | zip(['kubernetes-multi-tenancy-management'])) }}"
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+  when: "'create_namespace' in item.0.changes"
+

@@ -1,0 +1,10 @@
+---
+# vars file for multi-tenancy
+clusters_config: {}
+
+expiration_date: 0
+# Users
+users: []
+
+# namespace_specs
+namespace_specs: []

@@ -1,0 +1,236 @@
+variables:
+  action:
+    description: Choose what type of resource do you want to deploy?
+    options:
+      - create_namespace
+      - label_node
+      - label_annotate_ns
+      - resource_quota
+      - limit_ranges
+      - network_policy
+      - create_users
+      - rbac
+      - all
+      - none
+    value: none
+
+image: devops/ansible-k8s:1.0.0
+
+stages:
+  - create-namespace
+  - label-node
+  - label-annotate-namepsace
+  - resource-quota
+  - limit-ranges
+  - network-policy
+  - create-users
+  - rbac
+  - all
+
+dev-create-namespace:
+  stage: create-namespace
+  script:
+    - ansible-playbook -i inventory playbook.yml -t create_namespace -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "create_namespace"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+      when: manual
+  tags:
+    - devops-build
+  allow_failure: false
+
+dev-label-node:
+  stage: label-node
+  script:
+    - ansible-playbook -i inventory playbook.yml -t label_node -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "label_node"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+dev-label-annotate-namepsace:
+  stage: label-annotate-namepsace
+  script:
+    - ansible-playbook -i inventory playbook.yml -t label_annotate_ns -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "label_annotate_ns"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+dev-resource-quota:
+  stage: resource-quota
+  script:
+    - ansible-playbook -i inventory playbook.yml -t resource_quota -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "resource_quota"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+dev-limit-ranges:
+  stage: limit-ranges
+  script:
+    - ansible-playbook -i inventory playbook.yml -t limit_ranges -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "limit_ranges"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+dev-network-policy:
+  stage: network-policy
+  script:
+    - ansible-playbook -i inventory playbook.yml -t network_policy -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "network_policy"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+dev-create-users:
+  stage: create-users
+  script:
+    - ansible-playbook -i inventory playbook.yml -t create_users -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+    - find ./k8s-users -type d -name "pki" -prune -exec rm -rf  '{}' \;
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "create_users"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  artifacts:
+    paths:
+      - ./k8s-users/
+    expire_in: 5 mins
+  allow_failure: false
+
+dev-rbac:
+  stage: rbac  
+  script:
+    - ansible-playbook -i inventory playbook.yml -t rbac -e "@vars/kubernetes-multi-tenancy-management-dev.yml"
+    - git diff --quiet || NO_CHANGES=$?
+    - if [[ $NO_CHANGES -eq 0 ]]; then echo "Nothing to commit..."; else git remote set-url origin1 https://pipeline:$CI_TOKEN@<git address>/devops/configuration-as-code/kubernetes-multi-tenancy-management.git && git add output_roles.md && git commit -m "Add latest version of cluster roles" && git push origin1 HEAD:$CI_COMMIT_REF_NAME; fi
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "rbac"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "develop" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-create-namespace:
+  stage: create-namespace
+  script:
+    - ansible-playbook -i inventory playbook.yml -t create_namespace -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "create_namespace"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+      when: manual
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-label-node:
+  stage: label-node
+  script:
+    - ansible-playbook -i inventory playbook.yml -t label_node -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "label_node"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-label-annotate-namepsace:
+  stage: label-annotate-namepsace
+  script:
+    - ansible-playbook -i inventory playbook.yml -t label_annotate_ns -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "label_annotate_ns"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-resource-quota:
+  stage: resource-quota
+  script:
+    - ansible-playbook -i inventory playbook.yml -t resource_quota -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "resource_quota"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-limit-ranges:
+  stage: limit-ranges
+  script:
+    - ansible-playbook -i inventory playbook.yml -t limit_ranges -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "limit_ranges"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-network-policy:
+  stage: network-policy
+  script:
+    - ansible-playbook -i inventory playbook.yml -t network_policy -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "network_policy"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false
+
+prod-create-users:
+  stage: create-users
+  script:
+    - ansible-playbook -i inventory playbook.yml -t create_users -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+    - find ./k8s-users -type d -name "pki" -prune -exec rm -rf  '{}' \;
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "create_users"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  artifacts:
+    paths:
+      - ./k8s-users/
+    expire_in: 5 mins
+  allow_failure: false
+
+prod-rbac:
+  stage: rbac  
+  script:
+    - ansible-playbook -i inventory playbook.yml -t rbac -e "@vars/kubernetes-multi-tenancy-management-master.yml"
+    - git diff --quiet || NO_CHANGES=$?
+    - if [[ $NO_CHANGES -eq 0 ]]; then echo "Nothing to commit..."; else git remote set-url origin1 https://pipeline:$CI_TOKEN@<git address>/devops/configuration-as-code/kubernetes-multi-tenancy-management.git && git add output_roles.md && git commit -m "Add latest version of cluster roles" && git push origin1 HEAD:$CI_COMMIT_REF_NAME; fi
+  rules:
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "rbac"'
+      when: manual
+    - if: '$CI_COMMIT_REF_NAME == "master" && $action == "all"'
+  tags:
+    - devops-build
+  allow_failure: false

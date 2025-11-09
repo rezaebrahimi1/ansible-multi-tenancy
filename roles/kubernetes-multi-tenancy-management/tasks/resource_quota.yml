@@ -1,0 +1,40 @@
+- name: Create a resource_quota resource for specified namespace
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    state: present
+    apply: true
+    definition:
+      apiVersion: v1
+      kind: ResourceQuota
+      metadata:
+        name: "quota-{{ item.0.namespace }}"
+        namespace: "{{ item.0.namespace }}"
+        labels:
+          "{{ dict(['app.kubernetes.io/managed-by'] | zip(['kubernetes-multi-tenancy-management'])) }}"
+      spec:
+        hard:
+          limits.cpu: "{{ item.0.resource_quota.cpu.limits | default(namespace_specs_default_fixed.resource_quota.cpu.limits) }}"
+          limits.memory: "{{ item.0.resource_quota.memory.limits | default(namespace_specs_default_fixed.resource_quota.memory.limits) }}"
+          requests.cpu: "{{ item.0.resource_quota.cpu.requests | default(namespace_specs_default_fixed.resource_quota.cpu.requests) }}"
+          requests.memory: "{{ item.0.resource_quota.memory.requests | default(namespace_specs_default_fixed.resource_quota.memory.requests) }}"
+          requests.storage: "{{ item.0.resource_quota.storage.requests | default(namespace_specs_default_fixed.resource_quota.storage.requests) }}"
+          requests.ephemeral-storage: "{{ item.0.resource_quota.storage.ephemeral.requests | default(namespace_specs_default_fixed.resource_quota.storage.ephemeral.requests) }}"
+          limits.ephemeral-storage: "{{ item.0.resource_quota.storage.ephemeral.limits | default(namespace_specs_default_fixed.resource_quota.storage.ephemeral.limits) }}"
+          configmaps: "{{ item.0.resource_quota.count.configmaps  | default(namespace_specs_default_fixed.resource_quota.count.configmaps) }}"
+          persistentvolumeclaims: "{{ item.0.resource_quota.count.pvcs | default(namespace_specs_default_fixed.resource_quota.count.pvcs) }}"
+          pods: "{{ item.0.resource_quota.count.pods | default(namespace_specs_default_fixed.resource_quota.count.pods) }}"
+          replicationcontrollers: "{{ item.0.resource_quota.count.replicationcontrollers | default(namespace_specs_default_fixed.resource_quota.count.replicationcontrollers) }}"
+          resourcequotas: "{{ item.0.resource_quota.count.resourcequotas | default(namespace_specs_default_fixed.resource_quota.count.resourcequotas) }}"
+          services: "{{ item.0.resource_quota.count.services.service | default(namespace_specs_default_fixed.resource_quota.count.services.service) }}"
+          services.loadbalancers: "{{ item.0.resource_quota.count.services.loadbalancers | default(namespace_specs_default_fixed.resource_quota.count.services.loadbalancers) }}"
+          services.nodeports: "{{ item.0.resource_quota.count.services.nodeports | default(namespace_specs_default_fixed.resource_quota.count.services.nodeports) }}"
+          secrets: "{{ item.0.resource_quota.count.secrets | default(namespace_specs_default_fixed.resource_quota.count.secrets) }}"
+          count/cronjobs.batch: "{{ item.0.resource_quota.count.cronjobs | default(namespace_specs_default_fixed.resource_quota.count.cronjobs) }}"
+          count/jobs.batch: "{{ item.0.resource_quota.count.jobs | default(namespace_specs_default_fixed.resource_quota.count.jobs) }}"
+          count/statefulsets.apps: "{{ item.0.resource_quota.count.statefulsets | default(namespace_specs_default_fixed.resource_quota.count.statefulsets) }}"
+          count/replicasets.apps: "{{ item.0.resource_quota.count.replicasets | default(namespace_specs_default_fixed.resource_quota.count.replicasets) }}"
+          count/deployments.apps: "{{ item.0.resource_quota.count.deployments | default(namespace_specs_default_fixed.resource_quota.count.deployments) }}"
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+  when: "'resource_quota' in item.0.changes"

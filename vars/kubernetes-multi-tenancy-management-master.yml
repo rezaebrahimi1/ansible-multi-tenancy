@@ -1,0 +1,355 @@
+---
+clusters_config:
+  private: /builds/devops/configuration-as-code/kubernetes-multi-tenancy-management.tmp/PRIVATE
+  local: /builds/devops/configuration-as-code/kubernetes-multi-tenancy-management.tmp/LOCAL
+
+expiration_date: 2592000
+
+users:
+  - name: "private-dev"
+    clusters:
+      - private
+    rbac: 
+      - namespace: private-dev
+        rules:
+          - apiGroups:
+              - '*'      
+            resources:
+              - deployments
+              - replicasets
+              - services
+              - ingresses
+              - horizontalpodautoscalers
+              - events
+              - pods
+              - pods/log
+              - configmaps
+              - secrets
+              - serviceaccounts
+            verbs:
+              - '*'
+  - name: "private-monitoring-dev"
+    clusters:
+      - private
+    rbac:
+      - namespace: private-monitoring-dev
+        rules:
+          - apiGroups:
+              - '*'      
+            resources:
+              - deployments
+              - replicasets
+              - services
+              - ingresses
+              - horizontalpodautoscalers
+              - events
+              - pods
+              - pods/log
+              - configmaps
+              - secrets
+              - serviceaccounts
+            verbs:
+              - '*'
+  - name: "devops-portal-dev"
+    clusters:
+      - local
+    rbac:
+      - namespace: devops-portal-dev
+        rules:
+          - apiGroups:
+              - '*'      
+            resources:
+              - deployments
+              - replicasets
+              - services
+              - ingresses
+              - horizontalpodautoscalers
+              - events
+              - pods
+              - pods/log
+              - configmaps
+              - secrets
+              - serviceaccounts
+            verbs:
+              - '*'
+  - name: "devops-portal-uat"
+    clusters:
+      - local
+    rbac:
+      - namespace: devops-portal-uat
+        rules:
+          - apiGroups:
+              - '*'      
+            resources:
+              - deployments
+              - replicasets
+              - services
+              - ingresses
+              - horizontalpodautoscalers
+              - events
+              - pods
+              - pods/log
+              - configmaps
+              - secrets
+              - serviceaccounts
+            verbs:
+              - '*'
+  - name: "devops-portal-prd"
+    clusters:
+      - local
+    rbac:
+      - namespace: devops-portal-prd
+        rules:
+          - apiGroups:
+              - '*'      
+            resources:
+              - deployments
+              - replicasets
+              - services
+              - ingresses
+              - horizontalpodautoscalers
+              - events
+              - pods
+              - pods/log
+              - configmaps
+              - secrets
+              - serviceaccounts
+            verbs:
+              - '*'
+
+namespace_specs:
+  - namespace: private-dev
+    clusters:
+      - name: private
+        nodes: []
+    pod_admission_control:
+      enforce: restricted
+    resource_quota: 
+      cpu:
+        limits: "32"
+        requests: "16"
+      memory:
+        limits: "64Gi"
+        requests: "32Gi"
+      storage:
+        requests: "0"
+        ephemeral:
+          requests: "0"
+          limits: "0"
+      count:
+        configmaps: "30"
+        pvcs: "0"
+        pods: "60"
+        replicationcontrollers: "0"
+        resourcequotas: "1"
+        services:
+          service: 70
+          loadbalancers: 0
+          nodeports: 25
+        secrets: "100"
+        cronjobs: "10"
+        jobs: "10"
+        statefulsets: "0"
+        replicasets: "200"
+        deployments: "30"
+    limit_range:
+      cpu:
+        default:
+          limit: "200m"
+          request: "100m"
+        max: "2"
+        min: "100m"
+      memory:
+        default:
+          limit: "256Mi"
+          request: "128Mi"
+        max: "4Gi"
+        min: "128Mi"
+  - namespace: private-monitoring-dev
+    clusters:
+      - name: private
+        nodes: []
+    pod_admission_control:
+      enforce: restricted
+    resource_quota: 
+      cpu:
+        limits: "32"
+        requests: "16"
+      memory:
+        limits: "64Gi"
+        requests: "32Gi"
+      storage:
+        requests: "0"
+        ephemeral:
+          requests: "0"
+          limits: "0"
+      count:
+        configmaps: "30"
+        pvcs: "0"
+        pods: "60"
+        replicationcontrollers: "0"
+        resourcequotas: "1"
+        services:
+          service: 70
+          loadbalancers: 0
+          nodeports: 25
+        secrets: "100"
+        cronjobs: "10"
+        jobs: "10"
+        statefulsets: "0"
+        replicasets: "200"
+        deployments: "30"
+    limit_range:
+      cpu:
+        default:
+          limit: "200m"
+          request: "100m"
+        max: "2"
+        min: "100m"
+      memory:
+        default:
+          limit: "256Mi"
+          request: "128Mi"
+        max: "4Gi"
+        min: "128Mi"
+  - namespace: devops-portal-dev
+    clusters:
+      - name: local
+        nodes: []
+    pod_admission_control:
+      enforce: restricted
+    resource_quota: 
+      cpu:
+        limits: "32"
+        requests: "16"
+      memory:
+        limits: "64Gi"
+        requests: "32Gi"
+      storage:
+        requests: "0"
+        ephemeral:
+          requests: "0"
+          limits: "0"
+      count:
+        configmaps: "30"
+        pvcs: "0"
+        pods: "60"
+        replicationcontrollers: "0"
+        resourcequotas: "1"
+        services:
+          service: 10
+          loadbalancers: 0
+          nodeports: 0
+        secrets: "100"
+        cronjobs: "10"
+        jobs: "10"
+        statefulsets: "0"
+        replicasets: "200"
+        deployments: "30"
+    limit_range:
+      cpu:
+        default:
+          limit: "200m"
+          request: "100m"
+        max: "2"
+        min: "100m"
+      memory:
+        default:
+          limit: "256Mi"
+          request: "128Mi"
+        max: "4Gi"
+        min: "128Mi"
+  - namespace: devops-portal-uat
+    clusters:
+      - name: local
+        nodes: []
+    pod_admission_control:
+      enforce: restricted
+    resource_quota: 
+      cpu:
+        limits: "32"
+        requests: "16"
+      memory:
+        limits: "64Gi"
+        requests: "32Gi"
+      storage:
+        requests: "0"
+        ephemeral:
+          requests: "0"
+          limits: "0"
+      count:
+        configmaps: "30"
+        pvcs: "0"
+        pods: "60"
+        replicationcontrollers: "0"
+        resourcequotas: "1"
+        services:
+          service: 10
+          loadbalancers: 0
+          nodeports: 0
+        secrets: "100"
+        cronjobs: "10"
+        jobs: "10"
+        statefulsets: "0"
+        replicasets: "200"
+        deployments: "30"
+    limit_range:
+      cpu:
+        default:
+          limit: "200m"
+          request: "100m"
+        max: "2"
+        min: "100m"
+      memory:
+        default:
+          limit: "256Mi"
+          request: "128Mi"
+        max: "4Gi"
+        min: "128Mi"
+  - namespace: devops-portal-prd
+    clusters:
+      - name: local
+        nodes: []
+    pod_admission_control:
+      enforce: restricted
+    resource_quota: 
+      cpu:
+        limits: "32"
+        requests: "16"
+      memory:
+        limits: "64Gi"
+        requests: "32Gi"
+      storage:
+        requests: "0"
+        ephemeral:
+          requests: "0"
+          limits: "0"
+      count:
+        configmaps: "30"
+        pvcs: "0"
+        pods: "60"
+        replicationcontrollers: "0"
+        resourcequotas: "1"
+        services:
+          service: 10
+          loadbalancers: 0
+          nodeports: 0
+        secrets: "100"
+        cronjobs: "10"
+        jobs: "10"
+        statefulsets: "0"
+        replicasets: "200"
+        deployments: "30"
+    limit_range:
+      cpu:
+        default:
+          limit: "200m"
+          request: "100m"
+        max: "2"
+        min: "100m"
+      memory:
+        default:
+          limit: "256Mi"
+          request: "128Mi"
+        max: "4Gi"
+        min: "128Mi"

@@ -1,0 +1,33 @@
+- name: Add label to namespaces (for pod_admission_control)
+  kubernetes.core.k8s:
+    force: true
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    state: patched
+    kind: Namespace
+    name: "{{ item.0.namespace }}"
+    definition:
+      metadata:
+        labels:
+          "{{ ns_labels_psa_dict[item.0.namespace] | combine(dict(['app.kubernetes.io/managed-by'] | zip(['kubernetes-multi-tenancy-management']))) }}"
+        annotations:
+          scheduler.alpha.kubernetes.io/node-selector: "{{ item.0.namespace }}={{ item.1.name }}"
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+  when: "'label_annotate_ns' in item.0.changes"
+
+- name: Remove annotation from namespace (for node_selector)
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Namespace
+      metadata:
+        name: "{{ item.0.namespace }}"
+        annotations:
+          scheduler.alpha.kubernetes.io/node-selector: NULL
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+  when: "item.1.nodes == [] and 'label_annotate_ns' in item.0.changes"

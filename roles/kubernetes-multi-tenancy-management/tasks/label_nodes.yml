@@ -1,0 +1,33 @@
+- name: Remove labels from nodes
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.0.cluster] }}"
+    state: patched
+    definition:
+      apiVersion: v1
+      kind: Node
+      metadata:
+        name: "{{ item.1 }}"
+        labels:
+          "{{ dict([item.0.namespace] | zip([null_value])) }}"
+  vars:
+    null_value: null
+  with_subelements:
+    - "{{ nodes_to_remove_labeled }}"
+    - nodes
+  when: item.1 != []
+
+- name: Add label to nodes
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.0.cluster] }}"
+    state: patched
+    kind: Node
+    name: "{{ item.1 }}"
+    definition:
+      metadata:
+        labels:
+          "{{ dict([item.0.namespace] | zip([item.0.cluster])) }}"
+  with_subelements:
+    - "{{ ns_cl_node }}"
+    - nodes
+  when: "'label_node' in item.0.changes"
+

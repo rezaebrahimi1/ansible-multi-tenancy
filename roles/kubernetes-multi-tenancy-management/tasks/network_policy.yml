@@ -1,0 +1,21 @@
+- name: Create a network-policy resource for specified namespace
+  kubernetes.core.k8s:
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    state: present
+    apply: true
+    definition:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: "network-policy-{{ item.0.namespace }}"
+        namespace: "{{ item.0.namespace }}"
+        labels:
+          "{{ dict(['app.kubernetes.io/managed-by'] | zip(['kubernetes-multi-tenancy-management'])) }}"
+      spec:
+          policyTypes: "{{ item.0.network_policy.policy_types | default(['Ingress','Egress']) }}" 
+          ingress: "{{ item.0.network_policy.from | default([{}]) }}"
+          egress: "{{ item.0.network_policy.to | default([{}]) }}"
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+  when: "'network_policy' in item.0.changes"

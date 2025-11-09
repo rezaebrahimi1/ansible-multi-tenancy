@@ -1,0 +1,199 @@
+# Find cluster addresses
+- name: Get cluster address
+  local_action: shell export KUBECONFIG={{clusters_config[item]}}; kubectl config view --minify -o jsonpath='{.clusters[].cluster.server}'
+  register: cluster_api_address
+  loop: "{{ clusters_config.keys() }}"
+
+- name: Set a dict of clusters and their api address
+  set_fact: 
+    cluster_address: "{{ cluster_address | default({}) | combine({item.item: item.stdout}) }}"
+  loop: "{{ cluster_api_address.results }}"
+
+# Set default values
+- name: Create default values based on user input (namespace_specs)
+  set_fact:
+    namespace_specs_default_ns: "{{ namespace_specs_default_ns | default([]) + [{
+     'namespace': item.namespace,
+     'pod_admission_control':{'enforce': 'restricted'},
+     'changes': [],
+     'resource_quota':{
+        'cpu':{
+          'limits':'100m',
+          'requests':'100m'
+        },
+        'memory':{
+          'limits':'100Mi',
+          'requests':'100Mi'
+        },
+        'storage':{
+          'ephemeral':{
+            'limits':'100m',
+            'requests':'100m'
+        },
+          'requests':'100m'
+      }
+      ,'count':{
+         'configmaps': '1',
+         'pvcs': '0',
+         'replicationcontrollers': '3',
+         'replicasets': '10',
+         'pods':1,
+         'resourcequotas':5,
+         'services':{
+            'service':'1',
+            'loadbalancers':'0',
+            'nodeports':'0'
+          },
+          'secrets':'0',
+          'cronjobs':'0',
+          'jobs':'0',
+          'statefulsets':'0',
+          'deployments':'1'
+        }
+      },
+     'limit_range':{
+       'cpu':{
+          'default':{
+            'limit':'100m',
+            'requests':'100m'
+          },
+         'max':'100m',
+         'min':'100m'
+        },
+       'memory':{
+          'default':{
+            'limit':'100Mi',
+            'requests':'100Mi'
+          },
+          'max':'100Mi',
+          'min':'100Mi'
+        }
+      }
+    }] }}"
+  with_items:
+    - "{{namespace_specs}}"
+
+- name: Create a mixture of namespace_specs and namespace_specs_default (For when resource_quota, limit_range and pod_admission_control is not defined)
+  set_fact:
+    namespace_specs_mix: "{{ namespace_specs_default_ns | community.general.lists_mergeby(namespace_specs,'namespace',list_merge='prepend_rp') }}"
+
+# Pod_admission_control
+- name: Create a list of namespace labels (for pod_admission_control)
+  set_fact:
+    ns_labels_psa_list: "{{ ns_labels_psa_list | default([]) + [ dict((['pod-security.kubernetes.io/']|product( item.pod_admission_control.keys()|list)|map('join')) |zip(item.pod_admission_control.values())) ] }}"
+  with_items: "{{ namespace_specs_mix }}"
+
+- name: Create a dictionary with key => namespace name and value => namespace labels dict (for pod_admission_control) 
+  set_fact: 
+    ns_labels_psa_dict: "{{ ns_labels_psa_dict | default({}) | combine({item.namespace: ns_labels_psa_list[idx]}) }}"
+  with_items: "{{ namespace_specs_mix }}"
+  loop_control:
+    index_var: idx
+
+# Node_selector
+- name: Set a list of dicts for mapping (namespaces - cluster - nodes) (Used for add label to nodes)
+  set_fact: 
+    ns_cl_node: "{{ ns_cl_node | default([]) + [ {'namespace': item.0.namespace, 'changes': item.0.changes, 'cluster': item.1.name, 'nodes': item.1.nodes} ] }}"
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+
+# Find nodes with pre-defined namespaces=cluster labels
+- name: Search for all nodes labelled app=web
+  kubernetes.core.k8s_info:
+    kind: Node
+    kubeconfig: "{{ clusters_config[item.1.name] }}"
+    label_selectors:
+      - "{{ item.0.namespace }}={{  item.1.name }}"
+  register: all_nodes_all_clusters_labeled
+  with_subelements:
+    - "{{ namespace_specs_mix }}"
+    - clusters
+
+- name: Set fact for already labeled namespaces
+  set_fact:
+    nodes_were_labeled: "{{ nodes_were_labeled | default([]) + [ {'namespace': item.0.item[0].namespace, 'cluster': item.0.item[1].name, 'nodes':[item.1.metadata.name]} ] }}"
+  with_subelements:
+    - "{{  all_nodes_all_clusters_labeled.results }}"
+    - resources
+
+- name: Find nodes that their labels should be removed
+  set_fact:
+    nodes_to_remove_labeled: "{{ nodes_to_remove_labeled | default([]) + [ {'namespace': item[0].namespace, 'cluster': item.0.cluster, 'nodes':(item.0.nodes | difference(item.1.nodes))}] }}"
+  with_nested:
+    - "{{ nodes_were_labeled }}"
+    - "{{ ns_cl_node }}"
+  when: item[0].namespace == item[1].namespace and item[0].cluster == item[1].cluster
+
+# RBAC => Create a list like: [{all_cluster_name:[]}] for later uses 
+- name: Create this list [{'cluster_name':[]} 
+  set_fact: 
+    cluster_list_empty_value: "{{ cluster_list_empty_value | default({}) | combine({item.key: []}) }}"
+  with_dict: "{{ clusters_config }}"
+
+# RBAC => Create a list of chosen roles
+- name: Set a list of dicts for mapping (namespaces - cluster - user - rule)
+  set_fact: 
+    user_rule_ns_cl: "{{ user_rule_ns_cl | default([]) + [ {'user': item.0.name, 'rules': item.1.rules, 'namespace': item.1.namespace, 'clusters':item.0.clusters} ] }}"
+  with_subelements:
+    - "{{ users }}"
+    - rbac
+  tags: [ 'create_users', 'rbac' ]
+
+- name: Create a list of chosen roles (namespace-username) - namespace - cluster
+  set_fact:
+    chosen_role_ns_cl: "{{ chosen_role_ns_cl | default([]) + [{'role':name_role, 'namespace':item.0.namespace, 'cluster':item.1}] }}"
+  vars:
+    name_role: "{{'-'.join((item.0.namespace, item.0.user))}}"
+  with_subelements:
+    - "{{ user_rule_ns_cl }}"
+    - clusters
+
+- name: Create a list of chosen roles in all clusters
+  set_fact: 
+    chosen_roles_list: "{{ chosen_roles_list | default({}) | combine({item.cluster: [{item.role:item.namespace}]},list_merge='append') }}"
+  with_items:
+    - "{{chosen_role_ns_cl}}"
+
+- name: Create a list that combined chosen roles lists with an empty list for clusters with no roles  
+  set_fact: 
+    chosen_roles_list_all_clusters: "{{ chosen_roles_list_all_clusters | default({}) | combine(cluster_list_empty_value, chosen_roles_list) }}"
+
+# RBAC => Create a list of all roles generated by this ansible playbook
+- name: Search for all Roles labelled app.kubernetes.io/managed-by = 'kubernetes-multi-tenancy-management' on all defined clusters
+  kubernetes.core.k8s_info:
+    api_version: rbac.authorization.k8s.io/v1
+    kind: role
+    kubeconfig: "{{ item.value }}"
+    label_selectors:
+      - 'app.kubernetes.io/managed-by= kubernetes-multi-tenancy-management'
+  register: all_roles_all_clusters
+  with_dict: "{{ clusters_config }}"
+
+- name: Create a list of all roles - clusters - namespace
+  set_fact: 
+    role_ns_cl: "{{ role_ns_cl | default([]) + [{'role':item.1.metadata.name, 'namespace':item.1.metadata.namespace, 'cluster':item.0.item.key}] }}"
+  with_subelements: 
+    - "{{ all_roles_all_clusters.results }}"
+    - resources
+
+- name: Create a list of all roles in all clusters
+  set_fact: 
+    all_roles_list: "{{ all_roles_list | default({}) | combine({item.cluster: [{item.role:item.namespace}]}, list_merge='append') }}"
+  with_items:
+    - "{{role_ns_cl}}"
+
+- name: Create a list that combined all roles lists with an empty list for clusters with no roles  
+  set_fact: 
+    all_roles_list_all_clusters: "{{ all_roles_list_all_clusters | default({}) | combine(cluster_list_empty_value, all_roles_list) }}"
+
+# RBAC => List of chosen roles for deletion
+- name: Find must be deleted roles 
+  set_fact:
+    role_to_removed: "{{ role_to_removed | default({}) | combine({item.key:(all_roles_list_all_clusters[item.key] | difference(chosen_roles_list_all_clusters[item.key]))}) }}"
+  with_dict: "{{ chosen_roles_list_all_clusters }}"
+
+- name: Create list of roles that should be removed
+  set_fact:
+    role_to_removed_list: "{{ role_to_removed_list | default([]) + [{'cluster':item.key, 'roles':item.value}] }}"
+  with_dict: "{{ role_to_removed }}"
